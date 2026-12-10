@@ -1,0 +1,160 @@
+# .code-review-bot.yml for IntelPython/mkl_fft
+# Curated from the repository's history: maintainer review comments on ~80 human PRs among the last 200 merged,
+# closed-unmerged PRs, reverts, bug issues, and the owners' AGENTS.md / CONTRIBUTING.md / pre-commit / CI config.
+# Per-rule evidence: EVIDENCE.md next to this file. Review rules in depth: REVIEW.md at the repo root.
+
+reviews:
+  enabled: true
+  automatic: true
+  drafts: false                   # drafts are reviewed only when asked
+  base_branches:
+    - '^master$'                  # default branch
+    - '^maintenance/'             # release branches: maintenance/X.Y.x (backports)
+  profile: chill
+
+scope:
+  exclude: []                     # nothing generated, vendored-for-review-noise or lock-file is committed here
+
+guidance:
+  instructions: |
+    mkl_fft is a drop-in for numpy.fft and scipy.fft (Intel NumPy patches numpy.fft with it). Any difference from
+    upstream NumPy/SciPy in values, dtype, shape, C/F memory order, signature or exception is a bug unless the PR
+    calls the break out. Highest value first:
+    1. out= and layout: flag fast-path checks that inspect `x` when MKL reads a cast or zero-padded copy (`x_arr`);
+       such bugs gave wrong values and writes outside `out`. New out=/padding/cast logic needs tests with strided,
+       negative-stride, F-ordered and both-C-and-F-contiguous inputs and outs.
+    2. norm: forward/ortho scale must use the transformed axes and `s`, and for complex-to-real the output length.
+    3. dtypes: int/bool/float16 input must be cast, never skipped; single precision must not silently become double.
+    4. Interface signatures in mkl_fft/interfaces/ must equal scipy.fft / numpy.fft, positional order included
+       (scipy.fft.set_backend forwards positional arguments unchanged).
+    5. SciPy and mkl-service stay optional: no unguarded import on an import path; wrap SciPy helpers, do not copy
+       them (copies caused a circular import with Intel NumPy).
+    6. C/Cython: every DFTI status checked and raised via _raise_dfti_error; memory freed on every failure branch;
+       out-of-memory surfaces as MemoryError. Asserts are compiled out (-DNDEBUG), so never a runtime check. No
+       Python object access inside Py_BEGIN_ALLOW_THREADS; the module is freethreading_compatible.
+    7. Bug fixes need a regression test in mkl_fft/tests/ that fails on master and reaches the changed branch.
+       Reference results come from numpy.fft._pocketfft, not numpy.fft (which may be mkl_fft under Intel NumPy).
+    8. User-visible changes need a CHANGELOG.md bullet under "## [dev]", in the right section, with a
+       [gh-NNN](https://github.com/IntelPython/mkl_fft/pull/NNN) link, naming public functions and the user-visible
+       effect. CI-only, tooling-only and Coverity-silencing changes are left out.
+    9. Packaging: [project].dependencies stays numpy only; new Python modules must be listed in meson.build
+       install_sources; one -Wl,-rpath per path (macOS is built).
+    10. Performance claims need hardware, thread count, versions, command, and any case that got slower.
+    Do not report what pre-commit enforces (black, isort, flake8, cython-lint, clang-format, codespell, pylint,
+    shellcheck, actionlint, gitleaks), missing docstrings, or CI failures caused by infrastructure. In the CI
+    summary, report matrix jobs cancelled by fail-fast in one line, and name the master run when blaming master.
+  path_instructions:
+    - path: 'mkl_fft/src/*'
+      instructions: >-
+        C template backend. Only mklfft.c.src is edited; generated C never appears in a diff. Check stride and
+        itemsize math for negative strides and length-1 axes (NumPy gives those any stride). Every early return
+        frees what was allocated and returns a non-zero status. Asserts are compiled out, so they cannot guard
+        anything; flag asserts that contradict supported non-contiguous or reversed `out`. Keep GIL release
+        symmetric between the 1-D and N-D paths. Coverity-only changes must be runtime no-ops.
+    - path: 'mkl_fft/_pydfti.pyx'
+      instructions: >-
+        Cython bindings. Flag `x` used where the array passed to MKL (`x_arr`, after cast or padding) decides the
+        out= path. Use `except Exception:`, not bare except (lint does not catch it here). Decode C byte strings in
+        error messages. Result order: F only for F-contiguous input, C otherwise; reject claims of NumPy layout
+        parity for permuted strides. Dropping a copy is fine only if the input buffer is never written.
+    - path: 'mkl_fft/_*fft*.py'
+      instructions: >-
+        Python dispatch and normalization (_fft_utils.py, _mkl_fft.py). Convert array-like input with np.asarray at
+        entry. axes=() returns the input unchanged and ignores out. Repeated axes and more than 7 axes never take
+        the direct path. Reuse _cook_nd_args / _check_shapes_for_direct instead of near-copies. Scale for
+        forward/ortho comes from transformed axes and s, and the output length for complex-to-real.
+    - path: 'mkl_fft/interfaces/*'
+      instructions: >-
+        NumPy/SciPy adapters. Every public function must match its scipy.fft or numpy.fft signature exactly,
+        parameter order, keyword-only markers and defaults included. scipy_fft is exposed only when both scipy and
+        mkl (mkl-service) import; probe names are deleted after. Wrap SciPy helpers, never copy them. User-visible
+        changes need tests in mkl_fft/tests/.
+    - path: 'mkl_fft/*patch*'
+      instructions: >-
+        NumPy patching and its CLI. Patching must be reversible, reentrant (nested context managers) and
+        thread-safe, and is_patched() must report the truth. Over-restoring emits RuntimeWarning, tested with
+        pytest.warns. Library code raises exceptions or warnings; print only in verbose mode, sys.exit only in
+        __main__.py.
+    - path: 'mkl_fft/tests/*'
+      instructions: >-
+        A bug-fix test must fail on master and reach the changed branch. Reference results from
+        numpy.fft._pocketfft, not numpy.fft. Tests using mfi.scipy_fft call require_scipy_fft() first. Deterministic
+        RNG, no timing assertions, parametrize instead of skipping inside loops, extend existing tests rather than
+        duplicate them. Expectations must hold for the oldest numpy/scipy the pyproject.toml floors allow. New files
+        carry the BSD header with the current year.
+    - path: 'meson.build'
+      instructions: >-
+        `cc = meson.get_compiler('c')` is not dead code (removal caused segfaults). MKL_LINK=sdl is deliberate.
+        One -Wl,-rpath argument per path (macOS Mach-O does not split on colons). Every installed Python module
+        must be listed in py.install_sources.
+    - path: 'pyproject.toml'
+      instructions: >-
+        [project].dependencies stays numpy only: no mkl (breaks pip check), SciPy and mkl-service only in extras.
+        A new Python version is a classifier here plus conda-recipe/conda_build_config.yaml. Raising the Cython or
+        build-tool minimum must also update every workflow that installs it, coverity.yml included.
+    - path: 'conda-recipe/*'
+      instructions: >-
+        Built against conda-forge by intel-ci.yml (ci/build.py, ci/test.py). The numpy floor under run: matches
+        pyproject.toml; keep numpy run_exports. Check OpenMP/linker dependencies the build log reports as
+        overlinking, and keep verbose compile args in build.sh and bld.bat.
+    - path: '.github/workflows/*'
+      instructions: >-
+        Actions pinned to a full SHA with a version comment, persist-credentials: false, least permissions. In
+        matrices, variants of one Python version (such as free-threaded builds) are separate include rows, or they
+        overwrite each other. Docs that describe CI change with the workflow. intel-ci test jobs waiting for every
+        build is intended.
+    - path: 'ci/*'
+      instructions: >-
+        Intel CI scripts shared in shape with mkl_random, mkl_umath and mkl-service; flag divergence the PR does
+        not explain. Docstrings name the tools each script needs. Keep ci/README.md in step with the scripts and
+        intel-ci.yml.
+    - path: 'benchmarks/*'
+      instructions: >-
+        Physical core count via psutil, not Linux-only APIs. benchmarks/requirements.txt matches the benchmark
+        extra in pyproject.toml. A change to warmup, setup or the thread default must say that past results are no
+        longer comparable. No internal or innersource references.
+    - path: 'CHANGELOG.md'
+      instructions: >-
+        Entries go under "## [dev]" in the right Keep-a-Changelog section with a working gh-NNN link to the pull
+        request. Describe public functions and the user-visible effect; wrong-result fixes are Fixed, not Changed.
+        Leave out CI-only, tooling-only and Coverity-silencing PRs. A release PR checks each entry against the
+        merged code.
+    - path: 'mkl_fft/_version.py'
+      instructions: >-
+        Release PRs rename "## [dev]" in CHANGELOG.md; the next PR starts the cycle with X.Y.0dev0 and an empty
+        "## [dev] - YYYY-MM-DD" stub. Backports to maintenance/X.Y.x are titled "Backport gh-NNN" and carry only
+        that change.
+    - path: '_vendored/*.py'
+      instructions: >-
+        Vendored code generator used by meson.build. Flag any edit that is not an upstream sync; the PR must say
+        how generated sources were rebuilt and tested.
+    - path: '**/AGENTS.md'
+      instructions: >-
+        Agent guidance: the required Agent guidance check fails on new broken paths, links or identifiers. Flag
+        paths not in the tree and hardcoded versions, matrices or channel URLs.
+
+conversation:
+  ask: true
+  learnings: true
+
+approval:
+  enabled: false                  # INACTIVE: the owners have not agreed to bot approval. Policy below is ready, not live.
+  classes: [docs]
+  max_changed_lines: 200
+  never_paths:
+    - '.github/*'
+    - 'ci/*'
+    - 'conda-recipe/*'
+    - 'meson.build'
+    - 'pyproject.toml'
+    - '.pre-commit-config.yaml'
+    - 'mkl_fft/src/*'
+    - 'mkl_fft/*.pyx'
+    - '_vendored/*'
+    - 'mkl_fft/_version.py'
+    - 'CHANGELOG.md'
+  skip_authors:
+    - 'dependabot[bot]'
+    - 'github-actions[bot]'
+  outside_contributors: false
+  self_resolved_threads: false
