@@ -69,7 +69,8 @@ order, signature or exception that differs from upstream NumPy/SciPy, even when 
 
 ### Python dispatch (`mkl_fft/_fft_utils.py`, `mkl_fft/_mkl_fft.py`)
 - Array-like input is converted with `np.asarray` at entry, as NumPy does.
-- `axes=()` returns the input unchanged and ignores `out`; repeated axes and more than 7 axes never take the direct path.
+- For complex transforms `axes=()` returns the input unchanged and ignores `out`; `rfftn`/`irfftn` raise `IndexError`
+  as NumPy does; repeated axes and more than 7 axes never take the direct path.
 - Reuse `_cook_nd_args` / `_check_shapes_for_direct` instead of adding near-copies with subtly different checks.
 
 ### Interfaces (`mkl_fft/interfaces/`)
@@ -105,8 +106,8 @@ order, signature or exception that differs from upstream NumPy/SciPy, even when 
 
 ### Benchmarks (`benchmarks/`)
 - Thread count from `psutil` (cross-platform), not Linux-only APIs; no internal or innersource references.
-- `benchmarks/requirements.txt` matches the `benchmark` extra in `pyproject.toml`, except `mkl-service`, which only
-  the requirements file lists (it is unavailable on Python 3.15); keep that difference.
+- `benchmarks/requirements.txt` matches the `benchmark` extra in `pyproject.toml`, apart from two known differences:
+  `asv` is only in the extra, and `mkl-service` is only in the requirements file (no Python 3.15 build). Flag new drift.
 - A PR that changes setup/warmup or the thread default says that past results are no longer comparable.
 
 ### Performance claims (any PR that says faster, fewer copies or less memory)
@@ -121,7 +122,7 @@ order, signature or exception that differs from upstream NumPy/SciPy, even when 
 ### Automated pull requests (opened by automation, or marked AI-generated)
 - Assume nothing was built, tested or measured until CI ran; check who wrote each commit and each claim.
 - One fix or one optimization per PR; flag automation edits outside `mkl_fft/` and `mkl_fft/tests/`,
-  except the `CHANGELOG.md` entry a user-visible change requires.
+  except the `CHANGELOG.md` entry a user-visible change requires (dependency-bump bots are covered below).
 - No weakened tests: a removed test, new `skip`/`xfail`, looser tolerance or changed expected value needs upstream
   NumPy/SciPy behavior you verified.
 

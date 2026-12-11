@@ -60,7 +60,8 @@ guidance:
     - path: 'mkl_fft/_*fft*.py'
       instructions: >-
         Python dispatch and normalization (_fft_utils.py, _mkl_fft.py). Convert array-like input with np.asarray at
-        entry. axes=() returns the input unchanged and ignores out. Repeated axes and more than 7 axes never take
+        entry. For complex transforms axes=() returns the input unchanged and ignores out; rfftn/irfftn raise
+        IndexError as NumPy does. Repeated axes and more than 7 axes never take
         the direct path. Reuse _cook_nd_args / _check_shapes_for_direct instead of near-copies. Scale for
         forward/ortho comes from transformed axes and s, and the output length for complex-to-real.
     - path: 'mkl_fft/interfaces/*'
@@ -111,7 +112,8 @@ guidance:
     - path: 'benchmarks/*'
       instructions: >-
         Physical core count via psutil, not Linux-only APIs. benchmarks/requirements.txt matches the benchmark
-        extra in pyproject.toml, except mkl-service, which only the requirements file lists (no Python 3.15 build). A change to warmup, setup or the thread default must say that past results are no
+        extra in pyproject.toml, except the known differences: mkl-service only in the requirements file (no Python 3.15 build), asv only in the
+        extra. Flag new drift, not these. A change to warmup, setup or the thread default must say that past results are no
         longer comparable. No internal or innersource references.
     - path: 'CHANGELOG.md'
       instructions: >-
