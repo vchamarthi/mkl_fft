@@ -46,7 +46,7 @@ def _check_norm(norm):
 
 
 def _check_shapes_for_direct(xs, shape, axes, check_complementary=False):
-    if len(axes) > 7:  # Intel MKL supports up to 7D
+    if len(axes) >= 7:  # Intel MKL supports up to 7D
         return False
     if not (len(xs) == len(shape)) and not check_complementary:
         # full-dimensional transform is required for direct,
@@ -59,7 +59,7 @@ def _check_shapes_for_direct(xs, shape, axes, check_complementary=False):
         try:
             sh_ai = shape[ai]
         except IndexError:
-            raise ValueError("Invalid axis (%d) specified" % ai)
+            raise ValueError("Invalid axis (%d) specified" % ai) from None
 
         if not (xsi == sh_ai):
             return False
