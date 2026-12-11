@@ -1,7 +1,7 @@
 # .code-review-bot.yml for IntelPython/mkl_fft
 # Curated from the repository's history: maintainer review comments on ~80 human PRs among the last 200 merged,
 # closed-unmerged PRs, reverts, bug issues, and the owners' AGENTS.md / CONTRIBUTING.md / pre-commit / CI config.
-# Per-rule evidence: EVIDENCE.md next to this file. Review rules in depth: REVIEW.md at the repo root.
+# Evidence for every rule: in the pull request that added this file. Review rules in depth: REVIEW.md at the repo root.
 
 reviews:
   enabled: true
@@ -111,7 +111,7 @@ guidance:
     - path: 'benchmarks/*'
       instructions: >-
         Physical core count via psutil, not Linux-only APIs. benchmarks/requirements.txt matches the benchmark
-        extra in pyproject.toml. A change to warmup, setup or the thread default must say that past results are no
+        extra in pyproject.toml, except mkl-service, which only the requirements file lists (no Python 3.15 build). A change to warmup, setup or the thread default must say that past results are no
         longer comparable. No internal or innersource references.
     - path: 'CHANGELOG.md'
       instructions: >-

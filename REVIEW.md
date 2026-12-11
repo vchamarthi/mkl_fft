@@ -105,7 +105,8 @@ order, signature or exception that differs from upstream NumPy/SciPy, even when 
 
 ### Benchmarks (`benchmarks/`)
 - Thread count from `psutil` (cross-platform), not Linux-only APIs; no internal or innersource references.
-- `benchmarks/requirements.txt` stays aligned with the `benchmark` extra in `pyproject.toml`.
+- `benchmarks/requirements.txt` matches the `benchmark` extra in `pyproject.toml`, except `mkl-service`, which only
+  the requirements file lists (it is unavailable on Python 3.15); keep that difference.
 - A PR that changes setup/warmup or the thread default says that past results are no longer comparable.
 
 ### Performance claims (any PR that says faster, fewer copies or less memory)
@@ -119,7 +120,8 @@ order, signature or exception that differs from upstream NumPy/SciPy, even when 
 
 ### Automated pull requests (opened by automation, or marked AI-generated)
 - Assume nothing was built, tested or measured until CI ran; check who wrote each commit and each claim.
-- One fix or one optimization per PR; flag automation edits outside `mkl_fft/` and `mkl_fft/tests/`.
+- One fix or one optimization per PR; flag automation edits outside `mkl_fft/` and `mkl_fft/tests/`,
+  except the `CHANGELOG.md` entry a user-visible change requires.
 - No weakened tests: a removed test, new `skip`/`xfail`, looser tolerance or changed expected value needs upstream
   NumPy/SciPy behavior you verified.
 
