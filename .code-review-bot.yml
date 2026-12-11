@@ -60,8 +60,8 @@ guidance:
     - path: 'mkl_fft/_*fft*.py'
       instructions: >-
         Python dispatch and normalization (_fft_utils.py, _mkl_fft.py). Convert array-like input with np.asarray at
-        entry. For complex transforms axes=() returns the input unchanged and ignores out; rfftn/irfftn raise
-        IndexError as NumPy does. Repeated axes and more than 7 axes never take
+        entry. Calls with axes=() (with or without s) return or raise exactly what NumPy does for that
+        transform. Repeated axes and more than 7 axes never take
         the direct path. Reuse _cook_nd_args / _check_shapes_for_direct instead of near-copies. Scale for
         forward/ortho comes from transformed axes and s, and the output length for complex-to-real.
     - path: 'mkl_fft/interfaces/*'

@@ -69,8 +69,8 @@ order, signature or exception that differs from upstream NumPy/SciPy, even when 
 
 ### Python dispatch (`mkl_fft/_fft_utils.py`, `mkl_fft/_mkl_fft.py`)
 - Array-like input is converted with `np.asarray` at entry, as NumPy does.
-- For complex transforms `axes=()` returns the input unchanged and ignores `out`; `rfftn`/`irfftn` raise `IndexError`
-  as NumPy does; repeated axes and more than 7 axes never take the direct path.
+- Calls with `axes=()` (with or without `s`) return or raise exactly what NumPy does for that transform; check
+  against NumPy rather than assuming identity; repeated axes and more than 7 axes never take the direct path.
 - Reuse `_cook_nd_args` / `_check_shapes_for_direct` instead of adding near-copies with subtly different checks.
 
 ### Interfaces (`mkl_fft/interfaces/`)
