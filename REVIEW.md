@@ -108,6 +108,21 @@ order, signature or exception that differs from upstream NumPy/SciPy, even when 
 - `benchmarks/requirements.txt` stays aligned with the `benchmark` extra in `pyproject.toml`.
 - A PR that changes setup/warmup or the thread default says that past results are no longer comparable.
 
+### Performance claims (any PR that says faster, fewer copies or less memory)
+- Judge the mechanism from the code first: does it remove real cost on the changed path, how large is that cost next
+  to the transform, for which sizes and dtypes. Flag a description that names a technique the code does not use.
+- Numbers confirm, never replace, that judgement: before and after on one machine, with noise measured (repeats or
+  base-vs-base A/A). A gain inside the noise is no speedup; every slower row is called out or fixed.
+- Results must stay identical: review a performance PR as a behavior change too.
+- `workers` follows SciPy (negative counts back from the max, `scipy.fft.set_workers` honored), capped by oneMKL's
+  thread count, not `os.cpu_count()`.
+
+### Automated pull requests (opened by automation, or marked AI-generated)
+- Assume nothing was built, tested or measured until CI ran; check who wrote each commit and each claim.
+- One fix or one optimization per PR; flag automation edits outside `mkl_fft/` and `mkl_fft/tests/`.
+- No weakened tests: a removed test, new `skip`/`xfail`, looser tolerance or changed expected value needs upstream
+  NumPy/SciPy behavior you verified.
+
 ### Release, version and backports (`mkl_fft/_version.py`, `CHANGELOG.md`, `maintenance/*`)
 - A release PR renames `## [dev]` and checks each entry against the merged code; the next PR starts the cycle with
   `X.Y.0dev0` and an empty `## [dev] - YYYY-MM-DD` stub.
